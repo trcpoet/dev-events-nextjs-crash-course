@@ -2,6 +2,7 @@ import ExploreBtn from "@/components/ExploreBtn";
 import EventCard from "@/components/EventCard";
 import {IEvent} from "@/database";
 import {cacheLife} from "next/cache";
+import {events as sampleEvents} from "@/lib/constants";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL;
 
@@ -9,7 +10,8 @@ const Page = async () => {
     'use cache';
     cacheLife('hours')
     const response = await fetch(`${BASE_URL}/api/events`);
-    const { events } = await response.json();
+    const { events: dbEvents } = await response.json();
+    const events = dbEvents?.length ? dbEvents : sampleEvents;
 
     return (
         <section>
@@ -18,12 +20,12 @@ const Page = async () => {
 
             <ExploreBtn />
 
-            <div className="mt-20 space-y-7">
+            <div id="events" className="mt-20 space-y-7 scroll-mt-24">
                 <h3>Featured Events</h3>
 
                 <ul className="events">
-                    {events && events.length > 0 && events.map((event: IEvent) => (
-                        <li key={event.title} className="list-none">
+                    {events.map((event: IEvent) => (
+                        <li key={event.slug} className="list-none">
                             <EventCard {...event} />
                         </li>
                     ))}

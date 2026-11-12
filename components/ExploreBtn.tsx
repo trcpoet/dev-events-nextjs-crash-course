@@ -14,3 +14,5 @@ const ExploreBtn = () => {
 }
 
 export default ExploreBtn
+
+// Separate component for the Explore Button because it is associated with event listeners, that have to happen on the client side.

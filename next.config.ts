@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
+const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST;
+const posthogAssetsHost = process.env.NEXT_PUBLIC_POSTHOG_ASSETS_HOST;
+
 const nextConfig: NextConfig = {
+    experimental: {
+      turbopackFileSystemCacheForDev: true,
+    },
     typescript: {
         ignoreBuildErrors: true,
     },
@@ -14,18 +20,25 @@ const nextConfig: NextConfig = {
         ]
     },
   async rewrites() {
+    if (!posthogHost || !posthogAssetsHost) {
+      return [];
+    }
+
     return [
       {
         source: "/ingest/static/:path*",
-        destination: "https://us-assets.i.posthog.com/static/:path*",
+        destination: `${posthogAssetsHost}/static/:path*`,
+      },
+      {
+        source: "/ingest/array/:path*",
+        destination: `${posthogAssetsHost}/array/:path*`,
       },
       {
         source: "/ingest/:path*",
-        destination: "https://us.i.posthog.com/:path*",
+        destination: `${posthogHost}/:path*`,
       },
     ];
   },
-  // This is required to support PostHog trailing slash API requests
   skipTrailingSlashRedirect: true,
 };
 

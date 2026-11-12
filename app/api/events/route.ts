@@ -3,6 +3,7 @@ import { v2 as cloudinary } from 'cloudinary';
 
 import connectDB from "@/lib/mongodb";
 import Event from '@/database/event.model';
+import { logEventCreationCompleted, logEventCreationFailed } from "@/instrumentation";
 
 export async function POST(req: NextRequest) {
     try {
@@ -44,8 +45,10 @@ export async function POST(req: NextRequest) {
             agenda: agenda,
         });
 
+        await logEventCreationCompleted();
         return NextResponse.json({ message: 'Event created successfully', event: createdEvent }, { status: 201 });
     } catch (e) {
+        await logEventCreationFailed();
         console.error(e);
         return NextResponse.json({ message: 'Event Creation Failed', error: e instanceof Error ? e.message : 'Unknown'}, { status: 500 })
     }
@@ -59,6 +62,6 @@ export async function GET() {
 
         return NextResponse.json({ message: 'Events fetched successfully', events }, { status: 200 });
     } catch (e) {
-        return NextResponse.json({ message: 'Event fetching failed', error: e }, { status: 500 });
+        return NextResponse.json({ message: 'Event fetching failed', error: e instanceof Error ? e.message : 'Unknown' }, { status: 500 });
     }
 }
