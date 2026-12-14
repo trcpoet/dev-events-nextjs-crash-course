@@ -14,6 +14,7 @@ const missingPostHogVariable = !posthogKey
 if (posthogKey && posthogHost && posthogAssetsHost) {
   posthog.init(posthogKey, {
     api_host: "/ingest",
+    ui_host: "https://us.posthog.com",
     defaults: "2025-05-24",
     capture_exceptions: true,
     debug: process.env.NODE_ENV === "development",

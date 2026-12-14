@@ -1,61 +1,63 @@
-import mongoose from 'mongoose';
-
-// Define the connection cache type
-type MongooseCache = {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
-};
-
-// Extend the global object to include our mongoose cache
-declare global {
-  // eslint-disable-next-line no-var
-  var mongoose: MongooseCache | undefined;
-}
-
-const MONGODB_URI = process.env.MONGODB_URI;
-
-
-// Initialize the cache on the global object to persist across hot reloads in development
-let cached: MongooseCache = global.mongoose || { conn: null, promise: null };
-
-if (!global.mongoose) {
-  global.mongoose = cached;
-}
+import mongoose, { type ConnectOptions, type Mongoose } from 'mongoose';
 
 /**
- * Establishes a connection to MongoDB using Mongoose.
- * Caches the connection to prevent multiple connections during development hot reloads.
- * @returns Promise resolving to the Mongoose instance
+ * Shape of the cached connection state.
+ * - `conn`: the resolved Mongoose instance once connected.
+ * - `promise`: the in-flight connection attempt, shared by concurrent callers.
  */
-async function connectDB(): Promise<typeof mongoose> {
-  // Return existing connection if available
+type MongooseCache = {
+  conn: Mongoose | null;
+  promise: Promise<Mongoose> | null;
+};
+
+/**
+ * In development, Next.js hot reloading re-evaluates modules, which would open a
+ * new connection on every change. Storing the cache on `globalThis` keeps it alive
+ * across reloads. In production the module is evaluated once, so this is just a
+ * regular module-level cache.
+ */
+declare global {
+  // `var` (not let/const) is required to add a property to the global scope.
+  var mongooseCache: MongooseCache | undefined;
+}
+
+const cached: MongooseCache = (globalThis.mongooseCache ??= {
+  conn: null,
+  promise: null,
+});
+
+const options: ConnectOptions = {
+  // Fail fast instead of queueing queries while disconnected.
+  bufferCommands: false,
+  // Surface unreachable-cluster errors (e.g. IP not allowlisted) in 10s instead of 30s.
+  serverSelectionTimeoutMS: 10_000,
+};
+
+/**
+ * Returns a connected Mongoose instance, reusing the cached connection when available.
+ * Safe to call at the start of every route handler or server action.
+ */
+async function connectDB(): Promise<Mongoose> {
+  // Fast path: already connected.
   if (cached.conn) {
     return cached.conn;
   }
 
-  // Return existing connection promise if one is in progress
+  // Start a single connection attempt; concurrent callers await the same promise.
   if (!cached.promise) {
-    // Validate MongoDB URI exists
-    if (!MONGODB_URI) {
-      throw new Error(
-        'Please define the MONGODB_URI environment variable inside .env.local'
-      );
+    // Read the URI lazily so a missing variable fails at request time, not at import/build time.
+    const uri = process.env.MONGODB_URI;
+    if (!uri) {
+      throw new Error('MONGODB_URI environment variable is not defined');
     }
-    const options = {
-      bufferCommands: false, // Disable Mongoose buffering
-    };
 
-    // Create a new connection promise
-    cached.promise = mongoose.connect(MONGODB_URI!, options).then((mongoose) => {
-      return mongoose;
-    });
+    cached.promise = mongoose.connect(uri, options);
   }
 
   try {
-    // Wait for the connection to establish
     cached.conn = await cached.promise;
   } catch (error) {
-    // Reset promise on error to allow retry
+    // Clear the failed attempt so the next call can retry.
     cached.promise = null;
     throw error;
   }
