@@ -111,22 +111,27 @@ function generateSlug(title: string): string {
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 /**
- * Normalizes a date to ISO YYYY-MM-DD.
- * ISO dates are validated as-is (rejecting e.g. 2025-02-30). Other formats such as
- * "Nov 7, 2025" are parsed as local dates and read back with local getters, so the
- * calendar day never shifts with the server's timezone.
+ * Normalizes a date to ISO YYYY-MM-DD without letting the server's timezone shift the day.
+ * - ISO dates and timestamps ("2025-11-07", "2025-11-07T00:00:00Z", "...T23:00-05:00"):
+ *   keep the calendar date as written, after checking it exists (rejects 2025-02-30).
+ * - Other formats ("Nov 7, 2025"): parsed as local dates and read back with local getters.
  */
 function normalizeDate(input: string): string {
   const value = input.trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(T.*)?$/.exec(value);
 
   if (iso) {
     const [year, month, day] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-    const date = new Date(Date.UTC(year, month - 1, day));
-    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    const calendarDate = new Date(Date.UTC(year, month - 1, day));
+    const isRealDay =
+      calendarDate.getUTCFullYear() === year &&
+      calendarDate.getUTCMonth() === month - 1 &&
+      calendarDate.getUTCDate() === day;
+    // For timestamps, also require the full value to parse (rejects e.g. "T25:00").
+    if (!isRealDay || (iso[4] && Number.isNaN(new Date(value).getTime()))) {
       throw new Error(`Invalid date: "${input}"`);
     }
-    return value;
+    return `${iso[1]}-${iso[2]}-${iso[3]}`;
   }
 
   const date = new Date(value);
