@@ -13,6 +13,9 @@ export type BookingDocument = HydratedDocument<IBooking>;
 
 // Practical email check: one "@", no spaces, and a dotted domain such as example.com.
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// RFC 5321 address limit. Checked before the regex, whose matching time grows
+// quadratically with input length, so oversized input can't stall the server.
+const MAX_EMAIL_LENGTH = 254;
 
 const BookingSchema = new Schema<IBooking>(
   {
@@ -27,7 +30,7 @@ const BookingSchema = new Schema<IBooking>(
       trim: true,
       lowercase: true, // Stored lowercase so the unique index below is case-insensitive
       validate: {
-        validator: (email: string) => EMAIL_REGEX.test(email),
+        validator: (email: string) => email.length <= MAX_EMAIL_LENGTH && EMAIL_REGEX.test(email),
         message: 'Please provide a valid email address',
       },
     },

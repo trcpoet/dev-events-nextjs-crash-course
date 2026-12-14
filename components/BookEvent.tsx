@@ -15,7 +15,9 @@ const BookEvent = ({ eventId, slug }: { eventId: string, slug: string;}) => {
 
         if(success) {
             setSubmitted(true);
-            posthog.identify(email, { email });
+            // Match the booking model, which stores emails trimmed and lowercased.
+            const normalizedEmail = email.trim().toLowerCase();
+            posthog.identify(normalizedEmail, { email: normalizedEmail });
             posthog.capture('event_booked', { eventId, slug })
         } else {
             console.error('Booking creation failed')
